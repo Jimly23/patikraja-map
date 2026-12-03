@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 320" fill="none">
+  <defs>
+    <linearGradient id="bgGrad" x1="0" y1="0" x2="320" y2="320" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#CCFBF1"/>
+      <stop offset="55%" stop-color="#E0F2FE"/>
+      <stop offset="100%" stop-color="#F1F5F9"/>
+    </linearGradient>
+    <linearGradient id="shirtGrad" x1="160" y1="210" x2="160" y2="320" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#0F766E"/>
+      <stop offset="100%" stop-color="#115E59"/>
+    </linearGradient>
+  </defs>
+  <rect width="320" height="320" rx="32" fill="url(#bgGrad)"/>
+  <!-- Subtle topographic rings -->
+  <circle cx="270" cy="54" r="46" stroke="#0D9488" stroke-opacity="0.14" stroke-width="2" stroke-dasharray="5 5"/>
+  <circle cx="270" cy="54" r="70" stroke="#0D9488" stroke-opacity="0.09" stroke-width="2"/>
+  <circle cx="48" cy="260" r="56" stroke="#0284C7" stroke-opacity="0.1" stroke-width="2"/>
+  <!-- Hair back -->
+  <path d="M98 142C98 96 125 68 160 68C195 68 222 96 222 142V208C222 222 210 232 196 232H124C110 232 98 222 98 208V142Z" fill="#1E293B"/>
+  <!-- Shoulders / Blazer -->
+  <path d="M62 320C66 254 106 218 160 218C214 218 254 254 258 320H62Z" fill="url(#shirtGrad)"/>
+  <path d="M135 218L160 258L185 218H135Z" fill="#F8FAFC"/>
+  <!-- Neck -->
+  <rect x="142" y="182" width="36" height="44" rx="16" fill="#F3C6A5"/>
+  <!-- Face -->
+  <path d="M114 134C114 102 134 84 160 84C186 84 206 102 206 134V152C206 179 186 200 160 200C134 200 114 179 114 152V134Z" fill="#FCD5B5"/>
+  <!-- Hijab / Hair bangs smooth modern silhouette -->
+  <path d="M110 138C110 98 131 74 160 74C189 74 210 98 210 138C202 118 184 108 160 108C136 108 118 118 110 138Z" fill="#334155"/>
+  <!-- Eyes & Smile -->
+  <circle cx="141" cy="144" r="4.5" fill="#1E293B"/>
+  <circle cx="179" cy="144" r="4.5" fill="#1E293B"/>
+  <circle cx="142.5" cy="142.5" r="1.4" fill="#FFFFFF"/>
+  <circle cx="180.5" cy="142.5" r="1.4" fill="#FFFFFF"/>
+  <path d="M134 133C138 130 143 130 148 132" stroke="#1E293B" stroke-width="2.5" stroke-linecap="round"/>
+  <path d="M172 132C177 130 182 130 186 133" stroke="#1E293B" stroke-width="2.5" stroke-linecap="round"/>
+  <ellipse cx="131" cy="156" rx="7" ry="4" fill="#FDA4AF" fill-opacity="0.45"/>
+  <ellipse cx="189" cy="156" rx="7" ry="4" fill="#FDA4AF" fill-opacity="0.45"/>
+  <path d="M148 167C154 174 166 174 172 167" stroke="#9A3412" stroke-width="3" stroke-linecap="round"/>
+  <!-- Small GIS Pin Badge -->
+  <circle cx="204" cy="264" r="16" fill="#FFFFFF" fill-opacity="0.95"/>
+  <path d="M204 254C199.582 254 196 257.582 196 262C196 268 204 275 204 275C204 275 212 268 212 262C212 257.582 208.418 254 204 254Z" fill="#0F766E"/>
+  <circle cx="204" cy="262" r="2.8" fill="#FFFFFF"/>
+</svg>
