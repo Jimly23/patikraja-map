@@ -1,0 +1,1 @@
+var json_PointUmum3Desa_9 = {"type":"FeatureCollection","name":"PointUmum3Desa_9","crs":{"type":"name","properties":{"name":"urn:ogc:def:crs:OGC:1.3:CRS84"}},"features":[{"type":"Feature","properties":{"fid":"1","Nama":"Stasiun Notog","Jenis":"Stasiun","Desa":"Kedungwuluh Lor"},"geometry":{"type":"Point","coordinates":[109.213,-7.46917]}}]}

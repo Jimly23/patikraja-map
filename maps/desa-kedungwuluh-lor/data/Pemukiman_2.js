@@ -1,0 +1,1 @@
+var json_Pemukiman_2 = {"type":"FeatureCollection","name":"Pemukiman_2","crs":{"type":"name","properties":{"name":"urn:ogc:def:crs:OGC:1.3:CRS84"}},"features":[{"type":"Feature","properties":{"Nama Tempa":"PERUM BAS","ALamat":"Sidasri"},"geometry":{"type":"Point","coordinates":[109.223527312862387,-7.449736923416536]}}]}

@@ -1,8 +1,33 @@
 import { useMemo } from 'react'
 import { useNavigate, Link } from 'react-router-dom'
-import { Compass, Layers, MapPin, ArrowRight, Mountain } from 'lucide-react'
+import { ArrowRight, MapPin } from 'lucide-react'
 import MapViewer from '../components/MapViewer'
 import { kecamatanData, villagesData } from '../data/mapsData'
+
+function LayerGeometryIcon({ type, color }) {
+  if (type === 'Polygon') {
+    return (
+      <span
+        className="inline-block h-3 w-3 shrink-0 rounded-[2px] border"
+        style={{ backgroundColor: `${color}28`, borderColor: color }}
+      />
+    )
+  }
+  if (type === 'Polyline') {
+    return (
+      <span
+        className="inline-block h-[3px] w-3.5 shrink-0 rounded-full"
+        style={{ backgroundColor: color }}
+      />
+    )
+  }
+  return (
+    <span
+      className="inline-block h-2.5 w-2.5 shrink-0 rounded-full"
+      style={{ backgroundColor: color }}
+    />
+  )
+}
 
 export default function PetaKecamatanPage() {
   const navigate = useNavigate()
@@ -20,140 +45,148 @@ export default function PetaKecamatanPage() {
   )
 
   return (
-    <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8">
+    <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 sm:py-10 lg:px-8">
       {/* Header */}
-      <div className="flex flex-col justify-between gap-4 lg:flex-row lg:items-end">
+      <div className="flex flex-col justify-between gap-4 border-b border-slate-200 pb-6 lg:flex-row lg:items-end">
         <div>
-          <span className="inline-flex items-center gap-1.5 rounded-full bg-teal-50 px-3 py-1 text-xs font-semibold text-teal-800 ring-1 ring-teal-200">
-            <Compass className="h-3.5 w-3.5" />
-            Peta Wilayah Skala Kecamatan
-          </span>
-          <h1 className="mt-3 text-3xl font-extrabold tracking-tight text-slate-900 sm:text-4xl">
+          <p className="text-xs font-bold uppercase tracking-wider text-emerald-800">
+            SKALA KECAMATAN • KABUPATEN BANYUMAS
+          </p>
+          <h1 className="mt-1.5 text-2xl font-extrabold tracking-tight text-slate-900 sm:text-4xl">
             Peta {kecamatanData.name}
           </h1>
           <p className="mt-2 max-w-2xl text-sm text-slate-600">
-            {kecamatanData.regency}, Provinsi {kecamatanData.province}. Klik titik wilayah desa pada
-            peta untuk langsung membuka halaman Peta Desa masing-masing.
+            {kecamatanData.regency}, Provinsi {kecamatanData.province}. Menampilkan peta QGIS
+            administrasi kecamatan beserta jalan, sungai, bangunan, dan sebaran fasilitas publik.
           </p>
         </div>
 
         <Link
           to="/peta-desa/sidabowa"
-          className="inline-flex items-center gap-2 self-start rounded-xl bg-teal-700 px-4 py-2.5 text-xs font-semibold text-white shadow-sm transition-colors hover:bg-teal-800"
+          className="inline-flex items-center gap-2 self-start rounded-xl bg-emerald-900 px-4 py-2.5 text-xs font-bold text-white transition-colors hover:bg-emerald-800"
         >
-          <MapPin className="h-4 w-4" />
-          Fokus Desa Sidabowa
+          <MapPin className="h-3.5 w-3.5" />
+          <span>Fokus Desa Sidabowa</span>
           <ArrowRight className="h-3.5 w-3.5" />
         </Link>
       </div>
 
-      {/* Map + Info Grid */}
+      {/* Map + Inspector */}
       <div className="mt-6 grid gap-6 lg:grid-cols-12">
         <div className="lg:col-span-8">
           <MapViewer
+            key={kecamatanData.id}
             title={`Peta Wilayah ${kecamatanData.name}`}
             subtitle={`${kecamatanData.regency}, ${kecamatanData.province}`}
             center={kecamatanData.center}
             zoom={kecamatanData.zoom}
             geojsonUrl={kecamatanData.geojsonUrl}
             qgisWebUrl={kecamatanData.qgisWebUrl}
+            hasQgisMap={kecamatanData.hasQgisMap}
             markers={villageMarkers}
             onSelectMarker={(slug) => navigate(`/peta-desa/${slug}`)}
-            heightClass="h-[500px] sm:h-[600px]"
+            heightClass="h-[500px] sm:h-[610px]"
           />
         </div>
 
         <div className="space-y-5 lg:col-span-4">
-          {/* District Summary */}
-          <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-2xs">
-            <h2 className="text-lg font-bold text-slate-900">Profil Wilayah Kecamatan</h2>
-            <p className="mt-2 text-sm leading-relaxed text-slate-600">
-              {kecamatanData.description}
-            </p>
-
-            <div className="mt-4 grid grid-cols-2 gap-2.5">
-              <div className="rounded-xl border border-slate-200/80 bg-slate-50 p-3">
-                <div className="flex items-center gap-1.5 text-[11px] font-semibold text-slate-500">
-                  <Mountain className="h-3.5 w-3.5 text-teal-700" />
-                  Ketinggian
-                </div>
-                <p className="mt-1 text-sm font-bold text-slate-900">{kecamatanData.elevation}</p>
-              </div>
-              <div className="rounded-xl border border-slate-200/80 bg-slate-50 p-3">
-                <div className="flex items-center gap-1.5 text-[11px] font-semibold text-slate-500">
-                  <MapPin className="h-3.5 w-3.5 text-teal-700" />
-                  Desa di Portal
-                </div>
-                <p className="mt-1 text-sm font-bold text-slate-900">
-                  {kecamatanData.mappedVillagesCount} dari {kecamatanData.totalVillagesInDistrict}
-                </p>
-              </div>
+          {/* District Inspector */}
+          <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xs">
+            <div className="border-b border-slate-200 bg-slate-50/70 px-5 py-3">
+              <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                PROFIL WILAYAH KECAMATAN
+              </span>
             </div>
 
-            <div className="mt-4 space-y-2 border-t border-slate-100 pt-4">
-              <p className="text-xs font-semibold uppercase tracking-wider text-slate-400">
-                Batas Administrasi
+            <div className="p-5">
+              <p className="text-sm leading-relaxed text-slate-600">
+                {kecamatanData.description}
               </p>
-              {Object.entries(kecamatanData.boundaries).map(([arah, ket]) => (
-                <div key={arah} className="flex justify-between gap-3 text-xs">
-                  <span className="capitalize text-slate-500">{arah}</span>
-                  <span className="text-right font-medium text-slate-800">{ket}</span>
+
+              <div className="mt-4 grid grid-cols-2 overflow-hidden rounded-xl border border-slate-200 bg-slate-50/70 divide-x divide-slate-200">
+                <div className="p-3">
+                  <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                    ELEVASI
+                  </p>
+                  <p className="mt-1 text-sm font-bold text-slate-900 tabular-nums">
+                    {kecamatanData.elevation}
+                  </p>
                 </div>
-              ))}
+                <div className="p-3">
+                  <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                    DESA DI PORTAL
+                  </p>
+                  <p className="mt-1 text-sm font-bold text-slate-900 tabular-nums">
+                    {kecamatanData.mappedVillagesCount} dari {kecamatanData.totalVillagesInDistrict}
+                  </p>
+                </div>
+              </div>
+
+              <div className="mt-4 divide-y divide-slate-100 border-t border-slate-100 pt-2 text-xs">
+                {Object.entries(kecamatanData.boundaries).map(([arah, ket]) => (
+                  <div key={arah} className="flex justify-between gap-3 py-2">
+                    <span className="font-semibold uppercase text-slate-400">{arah}</span>
+                    <span className="text-right font-semibold text-slate-800">{ket}</span>
+                  </div>
+                ))}
+              </div>
             </div>
           </div>
 
-          {/* Quick Village Jump List */}
-          <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-2xs">
-            <h3 className="text-sm font-bold text-slate-900">
-              Desa Terdaftar pada Peta ({villagesData.length} Desa)
-            </h3>
-            <div className="mt-3 space-y-2">
-              {villagesData.map((v) => (
+          {/* 4 Villages Index */}
+          <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xs">
+            <div className="border-b border-slate-200 bg-slate-50/70 px-5 py-3">
+              <h3 className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                INDEKS PETA DESA (0{villagesData.length})
+              </h3>
+            </div>
+            <div className="divide-y divide-slate-100 px-5 py-1">
+              {villagesData.map((v, idx) => (
                 <Link
                   key={v.slug}
                   to={`/peta-desa/${v.slug}`}
-                  className="flex items-center justify-between rounded-xl border border-slate-200/80 bg-slate-50/70 px-3.5 py-2.5 text-xs transition-colors hover:border-teal-300 hover:bg-teal-50/60"
+                  className="flex items-center justify-between py-3 text-xs transition-colors hover:text-emerald-800"
                 >
-                  <div className="flex items-center gap-2.5">
-                    <span
-                      className={`h-2.5 w-2.5 rounded-full ${
-                        v.isPrimary ? 'bg-teal-700' : 'bg-sky-600'
-                      }`}
-                    />
+                  <div className="flex items-center gap-3">
+                    <span className="font-bold text-slate-400 tabular-nums">0{idx + 1}</span>
                     <div>
-                      <p className="font-semibold text-slate-900">{v.name}</p>
+                      <p className="font-bold text-slate-900">{v.name}</p>
                       <p className="text-[11px] text-slate-500">{v.areaLabel}</p>
                     </div>
                   </div>
-                  <ArrowRight className="h-3.5 w-3.5 text-slate-400" />
+                  <div className="flex items-center gap-2">
+                    <span
+                      className={`text-[10px] font-bold ${
+                        v.hasQgisMap ? 'text-emerald-700' : 'text-amber-700'
+                      }`}
+                    >
+                      {v.hasQgisMap ? 'AKTIF' : 'PROSES'}
+                    </span>
+                    <ArrowRight className="h-3.5 w-3.5 text-slate-400" />
+                  </div>
                 </Link>
               ))}
             </div>
           </div>
 
-          {/* Planned QGIS Layers */}
-          <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-2xs">
-            <div className="flex items-center gap-2">
-              <Layers className="h-4 w-4 text-teal-700" />
-              <h3 className="text-sm font-bold text-slate-900">Rencana Layer Kecamatan</h3>
+          {/* Layer Legend */}
+          <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xs">
+            <div className="border-b border-slate-200 bg-slate-50/70 px-5 py-3">
+              <h3 className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                LAYER PETA KECAMATAN
+              </h3>
             </div>
-            <div className="mt-3 space-y-2">
+            <div className="divide-y divide-slate-100 px-5 py-2">
               {kecamatanData.plannedLayers.map((layer) => (
                 <div
                   key={layer.name}
-                  className="flex items-center justify-between gap-2 rounded-xl border border-slate-200/80 bg-slate-50/70 px-3 py-2"
+                  className="flex items-center justify-between gap-3 py-2.5"
                 >
                   <div className="flex items-center gap-2.5">
-                    <span
-                      className="h-2.5 w-2.5 shrink-0 rounded-full"
-                      style={{ backgroundColor: layer.color }}
-                    />
-                    <span className="text-xs font-medium text-slate-800">{layer.name}</span>
+                    <LayerGeometryIcon type={layer.type} color={layer.color} />
+                    <span className="text-xs font-semibold text-slate-800">{layer.name}</span>
                   </div>
-                  <span className="rounded bg-white px-2 py-0.5 font-mono text-[10px] font-semibold text-slate-500 ring-1 ring-slate-200">
-                    {layer.type}
-                  </span>
+                  <span className="text-[11px] font-semibold text-slate-400">{layer.type}</span>
                 </div>
               ))}
             </div>
