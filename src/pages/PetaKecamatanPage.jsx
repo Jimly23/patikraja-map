@@ -1,36 +1,25 @@
-import { useMemo } from 'react'
+import { useCallback, useMemo, useRef, useState } from 'react'
 import { useNavigate, Link } from 'react-router-dom'
-import { ArrowRight, MapPin } from 'lucide-react'
+import { ArrowLeft, ArrowRight, MapPin } from 'lucide-react'
 import MapViewer from '../components/MapViewer'
+import MapPropertySidebar from '../components/MapPropertySidebar'
 import { kecamatanData, villagesData } from '../data/mapsData'
-
-function LayerGeometryIcon({ type, color }) {
-  if (type === 'Polygon') {
-    return (
-      <span
-        className="inline-block h-3 w-3 shrink-0 rounded-[2px] border"
-        style={{ backgroundColor: `${color}28`, borderColor: color }}
-      />
-    )
-  }
-  if (type === 'Polyline') {
-    return (
-      <span
-        className="inline-block h-[3px] w-3.5 shrink-0 rounded-full"
-        style={{ backgroundColor: color }}
-      />
-    )
-  }
-  return (
-    <span
-      className="inline-block h-2.5 w-2.5 shrink-0 rounded-full"
-      style={{ backgroundColor: color }}
-    />
-  )
-}
+import {
+  extractQgisMapData,
+  focusFeatureOnMap,
+  highlightVillageInMap,
+  toggleQgisLayer,
+} from '../utils/qgisInspector'
 
 export default function PetaKecamatanPage() {
   const navigate = useNavigate()
+  const iframeWinRef = useRef(null)
+
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false)
+  const [hoveredVillage, setHoveredVillage] = useState(null)
+  const [mapLayers, setMapLayers] = useState([])
+  const [mapFeatures, setMapFeatures] = useState([])
+  const [isLoadingFeatures, setIsLoadingFeatures] = useState(true)
 
   const villageMarkers = useMemo(
     () =>
@@ -44,154 +33,160 @@ export default function PetaKecamatanPage() {
     [],
   )
 
+  const handleIframeReady = useCallback((win) => {
+    iframeWinRef.current = win
+    setIsLoadingFeatures(true)
+    // Wait briefly to ensure custom.js and layers finish initializing
+    setTimeout(() => {
+      const { layers, features } = extractQgisMapData(win)
+      setMapLayers(layers)
+      setMapFeatures(features)
+      setIsLoadingFeatures(false)
+    }, 120)
+  }, [])
+
+  const handleToggleLayer = useCallback((layerVar, shouldShow) => {
+    const win = iframeWinRef.current
+    if (!win) return
+    const isNowVisible = toggleQgisLayer(win, layerVar, shouldShow)
+    setMapLayers((prev) =>
+      prev.map((l) => (l.layerVar === layerVar ? { ...l, visible: isNowVisible } : l)),
+    )
+  }, [])
+
+  const handleSelectFeature = useCallback((item) => {
+    focusFeatureOnMap(iframeWinRef.current, item)
+  }, [])
+
+  const handleSidebarHoverVillage = useCallback((name, active) => {
+    highlightVillageInMap(iframeWinRef.current, name, active)
+  }, [])
+
   return (
-    <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 sm:py-10 lg:px-8">
-      {/* Header */}
-      <div className="flex flex-col justify-between gap-4 border-b border-slate-200 pb-6 lg:flex-row lg:items-end">
-        <div>
-          <p className="text-xs font-bold uppercase tracking-wider text-emerald-800">
-            SKALA KECAMATAN • KABUPATEN BANYUMAS
-          </p>
-          <h1 className="mt-1.5 text-2xl font-extrabold tracking-tight text-slate-900 sm:text-4xl">
-            Peta {kecamatanData.name}
-          </h1>
-          <p className="mt-2 max-w-2xl text-sm text-slate-600">
-            {kecamatanData.regency}, Provinsi {kecamatanData.province}. Menampilkan peta QGIS
-            administrasi kecamatan beserta jalan, sungai, bangunan, dan sebaran fasilitas publik.
-          </p>
-        </div>
-
-        <Link
-          to="/peta-desa/sidabowa"
-          className="inline-flex items-center gap-2 self-start rounded-xl bg-emerald-900 px-4 py-2.5 text-xs font-bold text-white transition-colors hover:bg-emerald-800"
-        >
-          <MapPin className="h-3.5 w-3.5" />
-          <span>Fokus Desa Sidabowa</span>
-          <ArrowRight className="h-3.5 w-3.5" />
-        </Link>
-      </div>
-
-      {/* Map + Inspector */}
-      <div className="mt-6 grid gap-6 lg:grid-cols-12">
-        <div className="lg:col-span-8">
-          <MapViewer
-            key={kecamatanData.id}
-            title={`Peta Wilayah ${kecamatanData.name}`}
-            subtitle={`${kecamatanData.regency}, ${kecamatanData.province}`}
-            center={kecamatanData.center}
-            zoom={kecamatanData.zoom}
-            geojsonUrl={kecamatanData.geojsonUrl}
-            qgisWebUrl={kecamatanData.qgisWebUrl}
-            hasQgisMap={kecamatanData.hasQgisMap}
-            markers={villageMarkers}
-            onSelectMarker={(slug) => navigate(`/peta-desa/${slug}`)}
-            heightClass="h-[500px] sm:h-[610px]"
-          />
-        </div>
-
-        <div className="space-y-5 lg:col-span-4">
-          {/* District Inspector */}
-          <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xs">
-            <div className="border-b border-slate-200 bg-slate-50/70 px-5 py-3">
-              <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
-                PROFIL WILAYAH KECAMATAN
+    <div className="flex flex-col lg:h-screen lg:flex-row lg:overflow-hidden">
+      {/* Left Property & Layer Sidebar */}
+      {!sidebarCollapsed && (
+        <MapPropertySidebar
+          headerSlot={
+            <div>
+              <div className="mb-2 flex items-center justify-between gap-2 border-b border-slate-200/80 pb-2">
+                <Link
+                  to="/"
+                  className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-600 transition-colors hover:text-emerald-900"
+                >
+                  <ArrowLeft className="h-3.5 w-3.5" />
+                  <span>Beranda</span>
+                </Link>
+                <div className="flex items-center gap-2 text-[11px] font-semibold">
+                  <Link
+                    to="/peta-desa/sidabowa"
+                    className="inline-flex items-center gap-1 rounded-lg bg-emerald-50 px-2 py-0.5 font-bold text-emerald-800 hover:bg-emerald-100"
+                  >
+                    <MapPin className="h-3 w-3" />
+                    Peta Desa
+                  </Link>
+                  <Link to="/profile" className="text-slate-500 hover:text-slate-900">
+                    Profile
+                  </Link>
+                </div>
+              </div>
+              <span className="text-[11px] font-bold uppercase tracking-wider text-emerald-800">
+                Skala Kecamatan
               </span>
-            </div>
-
-            <div className="p-5">
-              <p className="text-sm leading-relaxed text-slate-600">
-                {kecamatanData.description}
+              <h1 className="mt-0.5 text-lg font-extrabold tracking-tight text-slate-900">
+                {kecamatanData.name}
+              </h1>
+              <p className="text-xs text-slate-500">
+                Arahkan kursor ke poligon desa untuk highlight wilayah.
               </p>
+            </div>
+          }
+          features={mapFeatures}
+          layers={mapLayers}
+          isLoadingFeatures={isLoadingFeatures}
+          hoveredVillage={hoveredVillage}
+          onSelectFeature={handleSelectFeature}
+          onHoverVillage={handleSidebarHoverVillage}
+          onToggleLayer={handleToggleLayer}
+          onCollapse={() => setSidebarCollapsed(true)}
+          infoSlot={
+            <div className="space-y-5">
+              <div>
+                <h2 className="text-sm font-extrabold text-slate-900">
+                  Profil Wilayah Kecamatan
+                </h2>
+                <p className="mt-2 text-xs leading-relaxed text-slate-600">
+                  {kecamatanData.description}
+                </p>
+              </div>
 
-              <div className="mt-4 grid grid-cols-2 overflow-hidden rounded-xl border border-slate-200 bg-slate-50/70 divide-x divide-slate-200">
-                <div className="p-3">
-                  <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
-                    ELEVASI
-                  </p>
-                  <p className="mt-1 text-sm font-bold text-slate-900 tabular-nums">
+              <div className="grid grid-cols-2 gap-2.5">
+                <div className="rounded-xl border border-slate-200 bg-slate-50 p-3">
+                  <p className="text-[10px] font-bold uppercase text-slate-400">Elevasi</p>
+                  <p className="mt-0.5 text-xs font-bold text-slate-900 tabular-nums">
                     {kecamatanData.elevation}
                   </p>
                 </div>
-                <div className="p-3">
-                  <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
-                    DESA DI PORTAL
-                  </p>
-                  <p className="mt-1 text-sm font-bold text-slate-900 tabular-nums">
-                    {kecamatanData.mappedVillagesCount} dari {kecamatanData.totalVillagesInDistrict}
+                <div className="rounded-xl border border-slate-200 bg-slate-50 p-3">
+                  <p className="text-[10px] font-bold uppercase text-slate-400">Total Desa</p>
+                  <p className="mt-0.5 text-xs font-bold text-slate-900 tabular-nums">
+                    {kecamatanData.totalVillagesInDistrict} Desa
                   </p>
                 </div>
               </div>
 
-              <div className="mt-4 divide-y divide-slate-100 border-t border-slate-100 pt-2 text-xs">
+              <div className="divide-y divide-slate-100 rounded-xl border border-slate-200 px-3.5 text-xs">
                 {Object.entries(kecamatanData.boundaries).map(([arah, ket]) => (
-                  <div key={arah} className="flex justify-between gap-3 py-2">
+                  <div key={arah} className="flex justify-between gap-3 py-2.5">
                     <span className="font-semibold uppercase text-slate-400">{arah}</span>
                     <span className="text-right font-semibold text-slate-800">{ket}</span>
                   </div>
                 ))}
               </div>
-            </div>
-          </div>
 
-          {/* 4 Villages Index */}
-          <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xs">
-            <div className="border-b border-slate-200 bg-slate-50/70 px-5 py-3">
-              <h3 className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
-                INDEKS PETA DESA (0{villagesData.length})
-              </h3>
-            </div>
-            <div className="divide-y divide-slate-100 px-5 py-1">
-              {villagesData.map((v, idx) => (
-                <Link
-                  key={v.slug}
-                  to={`/peta-desa/${v.slug}`}
-                  className="flex items-center justify-between py-3 text-xs transition-colors hover:text-emerald-800"
-                >
-                  <div className="flex items-center gap-3">
-                    <span className="font-bold text-slate-400 tabular-nums">0{idx + 1}</span>
-                    <div>
-                      <p className="font-bold text-slate-900">{v.name}</p>
-                      <p className="text-[11px] text-slate-500">{v.areaLabel}</p>
-                    </div>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <span
-                      className={`text-[10px] font-bold ${
-                        v.hasQgisMap ? 'text-emerald-700' : 'text-amber-700'
-                      }`}
+              <div>
+                <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
+                  Peta Detail 4 Desa
+                </p>
+                <div className="mt-2 space-y-1.5">
+                  {villagesData.map((v) => (
+                    <Link
+                      key={v.slug}
+                      to={`/peta-desa/${v.slug}`}
+                      className="flex items-center justify-between rounded-xl border border-slate-200 px-3 py-2 text-xs font-semibold text-slate-800 hover:border-emerald-300 hover:bg-emerald-50"
                     >
-                      {v.hasQgisMap ? 'AKTIF' : 'PROSES'}
-                    </span>
-                    <ArrowRight className="h-3.5 w-3.5 text-slate-400" />
-                  </div>
-                </Link>
-              ))}
-            </div>
-          </div>
-
-          {/* Layer Legend */}
-          <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xs">
-            <div className="border-b border-slate-200 bg-slate-50/70 px-5 py-3">
-              <h3 className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
-                LAYER PETA KECAMATAN
-              </h3>
-            </div>
-            <div className="divide-y divide-slate-100 px-5 py-2">
-              {kecamatanData.plannedLayers.map((layer) => (
-                <div
-                  key={layer.name}
-                  className="flex items-center justify-between gap-3 py-2.5"
-                >
-                  <div className="flex items-center gap-2.5">
-                    <LayerGeometryIcon type={layer.type} color={layer.color} />
-                    <span className="text-xs font-semibold text-slate-800">{layer.name}</span>
-                  </div>
-                  <span className="text-[11px] font-semibold text-slate-400">{layer.type}</span>
+                      <span>{v.name}</span>
+                      <ArrowRight className="h-3.5 w-3.5 text-slate-400" />
+                    </Link>
+                  ))}
                 </div>
-              ))}
+              </div>
             </div>
-          </div>
-        </div>
+          }
+        />
+      )}
+
+      {/* Full-Viewport Map Area */}
+      <div className="h-[76vh] min-h-[480px] flex-1 lg:h-full">
+        <MapViewer
+          key={kecamatanData.id}
+          title={`Peta ${kecamatanData.name}`}
+          subtitle={`${kecamatanData.regency}, ${kecamatanData.province}`}
+          center={kecamatanData.center}
+          zoom={kecamatanData.zoom}
+          geojsonUrl={kecamatanData.geojsonUrl}
+          qgisWebUrl={kecamatanData.qgisWebUrl}
+          hasQgisMap={kecamatanData.hasQgisMap}
+          markers={villageMarkers}
+          onSelectMarker={(slug) => navigate(`/peta-desa/${slug}`)}
+          onIframeReady={handleIframeReady}
+          onVillageHover={setHoveredVillage}
+          hoveredVillage={hoveredVillage}
+          sidebarCollapsed={sidebarCollapsed}
+          onToggleSidebar={() => setSidebarCollapsed((prev) => !prev)}
+          showHomeShortcut
+          fullViewport
+        />
       </div>
     </div>
   )

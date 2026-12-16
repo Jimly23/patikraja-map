@@ -1,37 +1,24 @@
-import { useMemo } from 'react'
+import { useCallback, useMemo, useRef, useState } from 'react'
 import { useNavigate, useParams, Link } from 'react-router-dom'
-import { ArrowRight, Check } from 'lucide-react'
+import { ArrowLeft, ArrowRight, Check } from 'lucide-react'
 import MapViewer from '../components/MapViewer'
+import MapPropertySidebar from '../components/MapPropertySidebar'
 import { villagesData } from '../data/mapsData'
-
-function LayerGeometryIcon({ type, color }) {
-  if (type === 'Polygon') {
-    return (
-      <span
-        className="inline-block h-3 w-3 shrink-0 rounded-[2px] border"
-        style={{ backgroundColor: `${color}28`, borderColor: color }}
-      />
-    )
-  }
-  if (type === 'Polyline') {
-    return (
-      <span
-        className="inline-block h-[3px] w-3.5 shrink-0 rounded-full"
-        style={{ backgroundColor: color }}
-      />
-    )
-  }
-  return (
-    <span
-      className="inline-block h-2.5 w-2.5 shrink-0 rounded-full"
-      style={{ backgroundColor: color }}
-    />
-  )
-}
+import {
+  extractQgisMapData,
+  focusFeatureOnMap,
+  toggleQgisLayer,
+} from '../utils/qgisInspector'
 
 export default function PetaDesaPage() {
   const { slug } = useParams()
   const navigate = useNavigate()
+  const iframeWinRef = useRef(null)
+
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false)
+  const [mapLayers, setMapLayers] = useState([])
+  const [mapFeatures, setMapFeatures] = useState([])
+  const [isLoadingFeatures, setIsLoadingFeatures] = useState(true)
 
   const activeVillage = useMemo(() => {
     if (!slug) return villagesData[0]
@@ -51,155 +38,136 @@ export default function PetaDesaPage() {
     [activeVillage],
   )
 
+  const handleIframeReady = useCallback((win) => {
+    iframeWinRef.current = win
+    setIsLoadingFeatures(true)
+    setTimeout(() => {
+      const { layers, features } = extractQgisMapData(win)
+      setMapLayers(layers)
+      setMapFeatures(features)
+      setIsLoadingFeatures(false)
+    }, 120)
+  }, [])
+
+  const handleToggleLayer = useCallback((layerVar, shouldShow) => {
+    const win = iframeWinRef.current
+    if (!win) return
+    const isNowVisible = toggleQgisLayer(win, layerVar, shouldShow)
+    setMapLayers((prev) =>
+      prev.map((l) => (l.layerVar === layerVar ? { ...l, visible: isNowVisible } : l)),
+    )
+  }, [])
+
+  const handleSelectFeature = useCallback((item) => {
+    focusFeatureOnMap(iframeWinRef.current, item)
+  }, [])
+
   return (
-    <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 sm:py-10 lg:px-8">
-      {/* Header */}
-      <div className="flex flex-col justify-between gap-4 border-b border-slate-200 pb-6 lg:flex-row lg:items-end">
-        <div>
-          <p className="text-xs font-bold uppercase tracking-wider text-emerald-800">
-            PETA DESA • KECAMATAN PATIKRAJA
-          </p>
-          <h1 className="mt-1.5 text-2xl font-extrabold tracking-tight text-slate-900 sm:text-4xl">
-            Peta Wilayah Desa
-          </h1>
-          <p className="mt-2 max-w-2xl text-sm text-slate-600">
-            Pilih salah satu dari 4 desa di bawah ini untuk menampilkan peta QGIS beserta atribut
-            dan daftar layer spasialnya.
-          </p>
-        </div>
-
-        <Link
-          to="/peta-kecamatan"
-          className="inline-flex items-center gap-2 self-start rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-xs font-bold text-slate-800 transition-colors hover:border-emerald-400 hover:text-emerald-900"
-        >
-          <span>Lihat Peta Kecamatan</span>
-          <ArrowRight className="h-3.5 w-3.5" />
-        </Link>
-      </div>
-
-      {/* 4 Village Segmented Switcher */}
-      <div className="mt-6 grid grid-cols-2 overflow-hidden rounded-2xl border border-slate-200 bg-white divide-x divide-y divide-slate-200 sm:grid-cols-4 sm:divide-y-0">
-        {villagesData.map((village, idx) => {
-          const isActive = village.slug === activeVillage.slug
-          return (
-            <button
-              key={village.slug}
-              type="button"
-              onClick={() => navigate(`/peta-desa/${village.slug}`)}
-              className={`flex flex-col items-start p-3.5 text-left transition-colors ${
-                isActive
-                  ? 'bg-emerald-900 text-white'
-                  : 'bg-white text-slate-900 hover:bg-slate-50'
-              }`}
-            >
-              <div className="flex w-full items-center justify-between gap-2">
-                <span
-                  className={`text-[11px] font-bold tabular-nums ${
-                    isActive ? 'text-emerald-200' : 'text-slate-400'
-                  }`}
+    <div className="flex flex-col lg:h-screen lg:flex-row lg:overflow-hidden">
+      {/* Left Sidebar with 4-Village Switcher & Live Properties */}
+      {!sidebarCollapsed && (
+        <MapPropertySidebar
+          key={activeVillage.slug}
+          headerSlot={
+            <div>
+              <div className="mb-2 flex items-center justify-between gap-2 border-b border-slate-200/80 pb-2">
+                <Link
+                  to="/"
+                  className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-600 transition-colors hover:text-emerald-900"
                 >
-                  0{idx + 1}
-                </span>
-                <span
-                  className={`inline-flex items-center gap-1 text-[10px] font-bold ${
-                    isActive
-                      ? 'text-emerald-100'
-                      : village.hasQgisMap
-                        ? 'text-emerald-700'
-                        : 'text-amber-700'
-                  }`}
-                >
-                  <span
-                    className={`h-1.5 w-1.5 rounded-full ${
-                      isActive
-                        ? 'bg-emerald-300'
-                        : village.hasQgisMap
-                          ? 'bg-emerald-600'
-                          : 'bg-amber-500'
-                    }`}
-                  />
-                  {village.hasQgisMap ? 'AKTIF' : 'PROSES'}
-                </span>
+                  <ArrowLeft className="h-3.5 w-3.5" />
+                  <span>Beranda</span>
+                </Link>
+                <div className="flex items-center gap-2 text-[11px] font-semibold">
+                  <Link
+                    to="/peta-kecamatan"
+                    className="inline-flex items-center gap-1 rounded-lg bg-emerald-50 px-2 py-0.5 font-bold text-emerald-800 hover:bg-emerald-100"
+                  >
+                    <span>Kecamatan</span>
+                    <ArrowRight className="h-3 w-3" />
+                  </Link>
+                  <Link to="/profile" className="text-slate-500 hover:text-slate-900">
+                    Profile
+                  </Link>
+                </div>
               </div>
-              <span className="mt-2 text-sm font-bold tracking-tight">{village.name}</span>
-              <span
-                className={`mt-0.5 text-[11px] ${
-                  isActive ? 'text-emerald-100/80' : 'text-slate-500'
-                }`}
-              >
-                {village.areaLabel}
-              </span>
-            </button>
-          )
-        })}
-      </div>
 
-      {/* Main Workspace Grid */}
-      <div className="mt-6 grid gap-6 lg:grid-cols-12">
-        <div className="lg:col-span-8">
-          <MapViewer
-            key={activeVillage.slug}
-            title={activeVillage.name}
-            subtitle={`Kecamatan Patikraja, Kab. Banyumas • ${activeVillage.areaLabel}`}
-            center={activeVillage.center}
-            zoom={activeVillage.zoom}
-            geojsonUrl={activeVillage.geojsonUrl}
-            qgisWebUrl={activeVillage.qgisWebUrl}
-            hasQgisMap={activeVillage.hasQgisMap}
-            markers={markers}
-          />
-        </div>
+              <span className="text-[11px] font-bold uppercase tracking-wider text-emerald-800">
+                Peta Wilayah Desa
+              </span>
 
-        {/* GIS Attribute Inspector Sidebar */}
-        <div className="space-y-5 lg:col-span-4">
-          <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xs">
-            <div className="flex items-center justify-between border-b border-slate-200 bg-slate-50/70 px-5 py-3">
-              <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
-                ATRIBUT WILAYAH
-              </span>
-              <span className="text-[11px] font-semibold text-slate-500 tabular-nums">
-                POS {activeVillage.postalCode}
-              </span>
+              {/* 4 Village Quick Switcher */}
+              <div className="mt-2 grid grid-cols-2 gap-1.5">
+                {villagesData.map((v, idx) => {
+                  const isActive = v.slug === activeVillage.slug
+                  return (
+                    <button
+                      key={v.slug}
+                      type="button"
+                      onClick={() => navigate(`/peta-desa/${v.slug}`)}
+                      className={`flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-left text-[11px] font-bold transition-colors ${
+                        isActive
+                          ? 'border-emerald-900 bg-emerald-900 text-white'
+                          : 'border-slate-200 bg-white text-slate-700 hover:border-emerald-300 hover:bg-emerald-50/60'
+                      }`}
+                    >
+                      <span className={isActive ? 'text-emerald-200' : 'text-slate-400'}>
+                        0{idx + 1}
+                      </span>
+                      <span className="truncate">{v.shortName}</span>
+                    </button>
+                  )
+                })}
+              </div>
             </div>
+          }
+          features={mapFeatures}
+          layers={mapLayers}
+          isLoadingFeatures={isLoadingFeatures}
+          onSelectFeature={handleSelectFeature}
+          onToggleLayer={handleToggleLayer}
+          onCollapse={() => setSidebarCollapsed(true)}
+          infoSlot={
+            <div className="space-y-4">
+              <div>
+                <div className="flex items-center justify-between">
+                  <span className="rounded-full bg-emerald-100 px-2.5 py-0.5 text-[10px] font-bold text-emerald-800">
+                    {activeVillage.badge}
+                  </span>
+                  <span className="text-xs font-semibold text-slate-400 tabular-nums">
+                    Pos {activeVillage.postalCode}
+                  </span>
+                </div>
+                <h2 className="mt-2.5 text-base font-extrabold text-slate-900">
+                  {activeVillage.name}
+                </h2>
+                <p className="mt-1.5 text-xs leading-relaxed text-slate-600">
+                  {activeVillage.summary}
+                </p>
+              </div>
 
-            <div className="p-5">
-              <h2 className="text-xl font-extrabold tracking-tight text-slate-900">
-                {activeVillage.name}
-              </h2>
-              <p className="mt-2 text-sm leading-relaxed text-slate-600">
-                {activeVillage.summary}
-              </p>
-
-              {/* Coordinate Table */}
-              <div className="mt-4 divide-y divide-slate-200/80 rounded-xl border border-slate-200 bg-slate-50/70 px-3.5 text-xs tabular-nums">
+              <div className="divide-y divide-slate-200/80 rounded-xl border border-slate-200 bg-slate-50 px-3 text-xs tabular-nums">
                 <div className="flex justify-between py-2">
-                  <span className="font-medium text-slate-500">LINTANG (LAT)</span>
+                  <span className="text-slate-500">Lintang</span>
                   <span className="font-bold text-slate-900">
                     {activeVillage.center[0].toFixed(4)}°
                   </span>
                 </div>
                 <div className="flex justify-between py-2">
-                  <span className="font-medium text-slate-500">BUJUR (LNG)</span>
+                  <span className="text-slate-500">Bujur</span>
                   <span className="font-bold text-slate-900">
                     {activeVillage.center[1].toFixed(4)}°
                   </span>
                 </div>
                 <div className="flex justify-between py-2">
-                  <span className="font-medium text-slate-500">STATUS PETA</span>
-                  <span
-                    className={`font-bold ${
-                      activeVillage.hasQgisMap ? 'text-emerald-800' : 'text-amber-700'
-                    }`}
-                  >
-                    {activeVillage.status}
-                  </span>
+                  <span className="text-slate-500">Status</span>
+                  <span className="font-bold text-emerald-800">{activeVillage.status}</span>
                 </div>
               </div>
 
-              {/* Highlights */}
-              <div className="mt-5 space-y-2 border-t border-slate-100 pt-4">
+              <div className="space-y-2 border-t border-slate-100 pt-3">
                 <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
-                  CATATAN SPASIAL
+                  Catatan Spasial
                 </p>
                 {activeVillage.highlights.map((item) => (
                   <div key={item} className="flex items-start gap-2 text-xs text-slate-700">
@@ -209,31 +177,28 @@ export default function PetaDesaPage() {
                 ))}
               </div>
             </div>
-          </div>
+          }
+        />
+      )}
 
-          {/* Layer Legend Inspector */}
-          <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xs">
-            <div className="border-b border-slate-200 bg-slate-50/70 px-5 py-3">
-              <h3 className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
-                {activeVillage.hasQgisMap ? 'LAYER PETA QGIS' : 'RENCANA LAYER QGIS'}
-              </h3>
-            </div>
-            <div className="divide-y divide-slate-100 px-5 py-2">
-              {activeVillage.plannedLayers.map((layer) => (
-                <div
-                  key={layer.name}
-                  className="flex items-center justify-between gap-3 py-2.5"
-                >
-                  <div className="flex items-center gap-2.5">
-                    <LayerGeometryIcon type={layer.type} color={layer.color} />
-                    <span className="text-xs font-semibold text-slate-800">{layer.name}</span>
-                  </div>
-                  <span className="text-[11px] font-semibold text-slate-400">{layer.type}</span>
-                </div>
-              ))}
-            </div>
-          </div>
-        </div>
+      {/* Full-Viewport Map Area */}
+      <div className="h-[76vh] min-h-[480px] flex-1 lg:h-full">
+        <MapViewer
+          key={activeVillage.slug}
+          title={activeVillage.name}
+          subtitle={`Kecamatan Patikraja, Kab. Banyumas • ${activeVillage.areaLabel}`}
+          center={activeVillage.center}
+          zoom={activeVillage.zoom}
+          geojsonUrl={activeVillage.geojsonUrl}
+          qgisWebUrl={activeVillage.qgisWebUrl}
+          hasQgisMap={activeVillage.hasQgisMap}
+          markers={markers}
+          onIframeReady={handleIframeReady}
+          sidebarCollapsed={sidebarCollapsed}
+          onToggleSidebar={() => setSidebarCollapsed((prev) => !prev)}
+          showHomeShortcut
+          fullViewport
+        />
       </div>
     </div>
   )

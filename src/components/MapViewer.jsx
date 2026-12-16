@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { Link } from 'react-router-dom'
 import L from 'leaflet'
 import {
   Maximize2,
@@ -11,6 +12,10 @@ import {
   ExternalLink,
   CheckCircle2,
   Clock,
+  PanelLeftOpen,
+  ArrowLeft,
+  Loader2,
+  MapPin,
 } from 'lucide-react'
 
 const BASEMAPS = {
@@ -44,6 +49,13 @@ export default function MapViewer({
   hasQgisMap = false,
   markers = [],
   onSelectMarker,
+  onIframeReady,
+  onVillageHover,
+  hoveredVillage = null,
+  sidebarCollapsed = false,
+  onToggleSidebar,
+  showHomeShortcut = false,
+  fullViewport = false,
   heightClass = 'h-[480px] sm:h-[580px]',
 }) {
   const mapContainerRef = useRef(null)
@@ -59,6 +71,7 @@ export default function MapViewer({
   const [isFullscreen, setIsFullscreen] = useState(false)
   const [showGuide, setShowGuide] = useState(false)
   const [qgisMode, setQgisMode] = useState(hasQgisMap && qgisWebUrl ? 'qgisweb' : 'loading')
+  const [isIframeLoaded, setIsIframeLoaded] = useState(false)
   const [geojsonData, setGeojsonData] = useState(null)
 
   const syncIframeLayout = useCallback(() => {
@@ -91,21 +104,27 @@ export default function MapViewer({
         }
       }
       if (win) {
+        win.__onVillageHover = (name) => {
+          onVillageHover?.(name)
+        }
         win.dispatchEvent(new Event('resize'))
         if (win.map && typeof win.map.invalidateSize === 'function') {
           win.map.invalidateSize()
         }
+        onIframeReady?.(win)
       }
+      setIsIframeLoaded(true)
     } catch {
-      // Ignore cross-origin edge cases
+      setIsIframeLoaded(true)
     }
-  }, [qgisWebUrl])
+  }, [qgisWebUrl, onIframeReady, onVillageHover])
 
   // Check if QGIS2Web export or GeoJSON file exists in maps/ or public/maps/
   useEffect(() => {
     let cancelled = false
 
     async function detectQgisSources() {
+      setIsIframeLoaded(false)
       if (hasQgisMap && qgisWebUrl) {
         setGeojsonData(null)
         setQgisMode('qgisweb')
@@ -324,7 +343,7 @@ export default function MapViewer({
       syncIframeLayout()
     }, 150)
     return () => clearTimeout(timer)
-  }, [isFullscreen, syncIframeLayout])
+  }, [isFullscreen, sidebarCollapsed, syncIframeLayout])
 
   const handleResetView = () => {
     if (mapInstanceRef.current) {
@@ -334,38 +353,72 @@ export default function MapViewer({
 
   return (
     <div
-      className={`overflow-hidden rounded-2xl border border-slate-200/90 bg-white shadow-sm ${
-        isFullscreen ? 'fixed inset-3 z-50 flex flex-col shadow-2xl' : 'relative'
+      className={`flex flex-col overflow-hidden bg-white ${
+        isFullscreen
+          ? 'fixed inset-0 z-50'
+          : fullViewport
+            ? 'relative h-full w-full'
+            : 'relative rounded-2xl border border-slate-200/90 shadow-sm'
       }`}
     >
-      {/* Toolbar */}
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 bg-slate-50/70 px-4 py-3">
-        <div className="min-w-0">
-          <div className="flex flex-wrap items-center gap-2.5">
-            <h2 className="truncate text-sm font-bold text-slate-900 sm:text-base">{title}</h2>
-            {qgisMode === 'qgisweb' || qgisMode === 'geojson' ? (
-              <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100/80 px-2.5 py-0.5 text-[11px] font-bold text-emerald-800">
-                <CheckCircle2 className="h-3 w-3" />
-                Peta QGIS Aktif
-              </span>
-            ) : qgisMode === 'loading' ? (
-              <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-[11px] font-semibold text-slate-500">
-                Memuat Peta...
-              </span>
-            ) : (
-              <span className="inline-flex items-center gap-1 rounded-full bg-amber-100/80 px-2.5 py-0.5 text-[11px] font-bold text-amber-800">
-                <Clock className="h-3 w-3" />
-                Pratinjau Wilayah
-              </span>
-            )}
+      {/* Compact Toolbar */}
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 bg-white px-3.5 py-2.5 sm:px-4">
+        <div className="flex min-w-0 items-center gap-2.5">
+          {showHomeShortcut && sidebarCollapsed && (
+            <Link
+              to="/"
+              title="Kembali ke Beranda"
+              className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-bold text-slate-700 transition-colors hover:border-emerald-300 hover:bg-emerald-50 hover:text-emerald-900"
+            >
+              <ArrowLeft className="h-3.5 w-3.5" />
+              <span className="hidden sm:inline">Beranda</span>
+            </Link>
+          )}
+          {onToggleSidebar && sidebarCollapsed && (
+            <button
+              type="button"
+              onClick={onToggleSidebar}
+              title="Buka panel properti & layer"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs font-bold text-slate-700 transition-colors hover:border-emerald-300 hover:bg-emerald-50 hover:text-emerald-900"
+            >
+              <PanelLeftOpen className="h-4 w-4" />
+              <span className="hidden sm:inline">Sidebar</span>
+            </button>
+          )}
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center gap-2">
+              <h2 className="truncate text-sm font-bold text-slate-900 sm:text-base">{title}</h2>
+              {qgisMode === 'loading' || (qgisMode === 'qgisweb' && !isIframeLoaded) ? (
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-800">
+                  <Loader2 className="h-3 w-3 animate-spin" />
+                  Memuat Peta...
+                </span>
+              ) : qgisMode === 'qgisweb' || qgisMode === 'geojson' ? (
+                <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100/80 px-2.5 py-0.5 text-[11px] font-bold text-emerald-800">
+                  <CheckCircle2 className="h-3 w-3" />
+                  Peta QGIS Aktif
+                </span>
+              ) : (
+                <span className="inline-flex items-center gap-1 rounded-full bg-amber-100/80 px-2.5 py-0.5 text-[11px] font-bold text-amber-800">
+                  <Clock className="h-3 w-3" />
+                  Pratinjau Wilayah
+                </span>
+              )}
+              {hoveredVillage && (
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-900 px-2.5 py-0.5 text-[11px] font-bold text-white">
+                  <span className="h-1.5 w-1.5 rounded-full bg-emerald-300" />
+                  {hoveredVillage}
+                </span>
+              )}
+            </div>
+            {subtitle && <p className="truncate text-xs text-slate-500">{subtitle}</p>}
           </div>
-          {subtitle && <p className="truncate text-xs text-slate-500">{subtitle}</p>}
         </div>
 
         {/* Map Controls */}
         <div className="flex flex-wrap items-center gap-1.5">
           {qgisMode !== 'qgisweb' && qgisMode !== 'loading' && (
-            <div className="flex items-center rounded-xl border border-slate-200 bg-white p-0.5">
+            <div className="flex items-center rounded-xl border border-slate-200 bg-slate-50 p-0.5">
               {Object.entries(BASEMAPS).map(([key, item]) => (
                 <button
                   key={key}
@@ -413,7 +466,7 @@ export default function MapViewer({
             className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-200 bg-emerald-50 px-2.5 py-1.5 text-xs font-semibold text-emerald-900 transition-colors hover:bg-emerald-100"
           >
             <FileCode2 className="h-3.5 w-3.5" />
-            <span>Info QGIS</span>
+            <span className="hidden sm:inline">Info QGIS</span>
           </button>
 
           <button
@@ -432,7 +485,11 @@ export default function MapViewer({
       </div>
 
       {/* Map Body */}
-      <div className={`relative w-full bg-slate-100 ${isFullscreen ? 'flex-1' : heightClass}`}>
+      <div
+        className={`relative w-full bg-slate-100 ${
+          isFullscreen || fullViewport ? 'min-h-0 flex-1' : heightClass
+        }`}
+      >
         {qgisMode === 'qgisweb' ? (
           <iframe
             ref={iframeRef}
@@ -440,10 +497,36 @@ export default function MapViewer({
             src={qgisWebUrl}
             title={title}
             onLoad={syncIframeLayout}
-            className="h-full w-full border-0"
+            className={`h-full w-full border-0 transition-opacity duration-300 ${
+              isIframeLoaded ? 'opacity-100' : 'opacity-0'
+            }`}
           />
         ) : (
           <div ref={mapContainerRef} className="z-0 h-full w-full" />
+        )}
+
+        {/* Animated Loading Overlay */}
+        {(qgisMode === 'loading' || (qgisMode === 'qgisweb' && !isIframeLoaded)) && (
+          <div className="absolute inset-0 z-[450] flex flex-col items-center justify-center bg-[#F8FAFC]/95 px-6 text-center backdrop-blur-xs">
+            <div className="relative flex h-16 w-16 items-center justify-center">
+              <span className="absolute inset-0 animate-ping rounded-full bg-emerald-400/30" />
+              <span className="absolute inset-1 animate-spin rounded-full border-2 border-emerald-200 border-t-emerald-700" />
+              <div className="relative flex h-11 w-11 items-center justify-center rounded-full bg-emerald-900 text-white shadow-md">
+                <MapPin className="h-5 w-5" />
+              </div>
+            </div>
+
+            <h3 className="mt-5 text-sm font-extrabold text-slate-900 sm:text-base">
+              Memuat {title}...
+            </h3>
+            <p className="mt-1 max-w-xs text-xs leading-relaxed text-slate-500">
+              Menyiapkan layer batas wilayah, jaringan jalan, bangunan, dan titik lokasi dari QGIS.
+            </p>
+
+            <div className="mt-5 h-1.5 w-48 overflow-hidden rounded-full bg-emerald-100">
+              <div className="animate-map-loading-bar h-full w-1/3 rounded-full bg-emerald-700" />
+            </div>
+          </div>
         )}
 
         {/* Preview Notice */}
@@ -465,7 +548,7 @@ export default function MapViewer({
           </div>
         )}
 
-        {/* QGIS Integration Modal */}
+        {/* QGIS Info Modal */}
         {showGuide && (
           <div className="absolute inset-0 z-[500] flex items-center justify-center bg-slate-900/45 p-4 backdrop-blur-xs">
             <div className="w-full max-w-lg rounded-2xl border border-slate-200 bg-white p-5 shadow-2xl">
@@ -538,9 +621,9 @@ export default function MapViewer({
       </div>
 
       {/* Bottom Status Bar */}
-      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-200 bg-slate-50/70 px-4 py-2 text-[11px] font-medium text-slate-500 tabular-nums">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-200 bg-slate-50/70 px-4 py-1.5 text-[11px] font-medium text-slate-500 tabular-nums">
         {qgisMode === 'qgisweb' ? (
-          <div>Sumber: QGIS2Web Interactive Map ({qgisWebUrl})</div>
+          <div className="truncate">Sumber: QGIS2Web ({qgisWebUrl})</div>
         ) : (
           <div className="flex items-center gap-4">
             <span>LAT: {coords.lat.toFixed(5)}°</span>

@@ -70,3 +70,16 @@
 .custom-map-tooltip::before {
   border-top-color: #064e3b;
 }
+
+@keyframes map-loading-slide {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(300%);
+  }
+}
+
+.animate-map-loading-bar {
+  animation: map-loading-slide 1.4s ease-in-out infinite;
+}

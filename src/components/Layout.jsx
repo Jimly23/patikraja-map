@@ -5,6 +5,8 @@ import Footer from './Footer'
 
 export default function Layout({ children }) {
   const { pathname } = useLocation()
+  const isMapWorkspace =
+    pathname.startsWith('/peta-kecamatan') || pathname.startsWith('/peta-desa')
 
   useEffect(() => {
     window.scrollTo({ top: 0, behavior: 'instant' })
@@ -12,9 +14,9 @@ export default function Layout({ children }) {
 
   return (
     <div className="flex min-h-screen flex-col bg-[#F8FAFC] text-slate-900">
-      <Navbar />
+      {!isMapWorkspace && <Navbar />}
       <main className="flex-1">{children}</main>
-      <Footer />
+      {!isMapWorkspace && <Footer />}
     </div>
   )
 }
