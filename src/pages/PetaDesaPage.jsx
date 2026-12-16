@@ -7,6 +7,7 @@ import { villagesData } from '../data/mapsData'
 import {
   extractQgisMapData,
   focusFeatureOnMap,
+  highlightVillageInMap,
   toggleQgisLayer,
 } from '../utils/qgisInspector'
 
@@ -16,6 +17,7 @@ export default function PetaDesaPage() {
   const iframeWinRef = useRef(null)
 
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false)
+  const [hoveredArea, setHoveredArea] = useState(null)
   const [mapLayers, setMapLayers] = useState([])
   const [mapFeatures, setMapFeatures] = useState([])
   const [isLoadingFeatures, setIsLoadingFeatures] = useState(true)
@@ -60,6 +62,10 @@ export default function PetaDesaPage() {
 
   const handleSelectFeature = useCallback((item) => {
     focusFeatureOnMap(iframeWinRef.current, item)
+  }, [])
+
+  const handleSidebarHoverArea = useCallback((name, active) => {
+    highlightVillageInMap(iframeWinRef.current, name, active)
   }, [])
 
   return (
@@ -124,7 +130,9 @@ export default function PetaDesaPage() {
           features={mapFeatures}
           layers={mapLayers}
           isLoadingFeatures={isLoadingFeatures}
+          hoveredVillage={hoveredArea}
           onSelectFeature={handleSelectFeature}
+          onHoverVillage={handleSidebarHoverArea}
           onToggleLayer={handleToggleLayer}
           onCollapse={() => setSidebarCollapsed(true)}
           infoSlot={
@@ -194,6 +202,8 @@ export default function PetaDesaPage() {
           hasQgisMap={activeVillage.hasQgisMap}
           markers={markers}
           onIframeReady={handleIframeReady}
+          onVillageHover={setHoveredArea}
+          hoveredVillage={hoveredArea}
           sidebarCollapsed={sidebarCollapsed}
           onToggleSidebar={() => setSidebarCollapsed((prev) => !prev)}
           showHomeShortcut

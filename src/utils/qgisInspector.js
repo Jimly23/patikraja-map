@@ -62,6 +62,7 @@ function formatLayerLabel(layerVar) {
 function classifyLayer(layerVar) {
   const base = cleanBaseName(layerVar)
   if (/^Desa/i.test(base) && !/Poli$/i.test(base)) return 'desa'
+  if (/^Batas_RW/i.test(base)) return 'desa'
   if (/Jalan|Sungai/i.test(base)) return 'jalan'
   if (/Point|Wisata|TokoResto|Kesehatan|UMUM|Jasa|Perkantoran|Pemakaman|Pemukiman/i.test(base)) {
     return 'titik'
@@ -69,10 +70,31 @@ function classifyLayer(layerVar) {
   return 'bangunan'
 }
 
+function formatRtRwName(props) {
+  if (!props) return null
+  if (props['Nama Rt']) {
+    const rt = String(props['Nama Rt']).trim()
+    const rw = props['id rw'] ? String(props['id rw']).trim() : ''
+    if (rt.includes('/')) {
+      const [rtPart, rwPart] = rt.split('/')
+      return `RT ${rtPart} / RW ${rwPart || rw}`
+    }
+    return rw ? `RT ${rt} / RW ${rw}` : `RT ${rt}`
+  }
+  if (props['Nama Rw']) {
+    return String(props['Nama Rw']).trim()
+  }
+  return null
+}
+
 function extractFeatureName(props, fallbackLabel, category) {
   if (!props) return null
+  const rtRw = formatRtRwName(props)
+  if (rtRw) return rtRw
+
   const candidates = [
     props.Nama,
+    props.NamaPendid,
     props['Nama Point'],
     props['Nama Tempa'],
     props['Nama Tempat'],

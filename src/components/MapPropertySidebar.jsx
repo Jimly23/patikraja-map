@@ -16,7 +16,7 @@ import {
 
 const CATEGORY_TABS = [
   { id: 'all', label: 'Semua' },
-  { id: 'desa', label: 'Desa' },
+  { id: 'desa', label: 'Wilayah' },
   { id: 'titik', label: 'Tempat' },
   { id: 'jalan', label: 'Jalan & Sungai' },
 ]
